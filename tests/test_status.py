@@ -9,8 +9,11 @@ from otomime_plugin.status import StatusTracker, hook_state
     ("pre_tool_call", {"tool_name": "oto_express"}, None),
     ("subagent_start", {}, "working"),
     ("pre_approval_request", {}, "needs_you"),
+    ("pre_approval_request", {"surface": "gateway"}, "needs_you"),
+    ("pre_approval_request", {"surface": "smart"}, None),  # a model decides, nobody is asked
     ("post_approval_response", {"choice": "once"}, "working"),
-    ("post_approval_response", {"choice": "deny"}, None),
+    ("post_approval_response", {"choice": "deny"}, "working"),  # the turn goes on after a deny
+    ("post_approval_response", {"choice": "smart_approve", "surface": "smart", "decided_by": "aux_llm"}, None),
     ("on_session_end", {"completed": True, "failed": False, "interrupted": False}, "done"),
     ("on_session_end", {"completed": False, "failed": True, "interrupted": False}, "failed"),
     ("on_session_end", {"completed": False, "failed": False, "interrupted": True}, "idle"),

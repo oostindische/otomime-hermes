@@ -12,10 +12,12 @@ def hook_state(hook: str, **kw) -> str | None:
         return None if str(kw.get("tool_name", "")).startswith("oto_") else "working"
     if hook == "subagent_start":
         return "working"
+    if hook in ("pre_approval_request", "post_approval_response") and kw.get("surface") == "smart":
+        return None  # Hermes's smart approval: a model decides, nobody is asked
     if hook == "pre_approval_request":
         return "needs_you"
     if hook == "post_approval_response":
-        return "working" if kw.get("choice") == "once" else None
+        return "working"  # approved or denied, the turn goes on (on_session_end follows)
     if hook == "on_human_input_request":
         # Any wait for a person: an approval, a clarify question, a sudo password, an MCP question.
         return "needs_you"
