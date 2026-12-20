@@ -65,6 +65,16 @@ def test_a_question_from_hermes_needs_you_until_answered(adapter):
     assert adapter.posted == [{"t": "status", "state": s} for s in ("thinking", "needs_you", "working")]
 
 
+def test_a_smart_approval_never_asks_for_you(adapter):
+    # Hermes's smart approval lets a model decide: Oto keeps working instead of leaning in for nobody.
+    ctx, _ = install(surface="desktop")
+    ctx.hooks["pre_tool_call"](tool_name="terminal", args={})
+    ctx.hooks["pre_approval_request"](command="ls", description="d", session_key="k", surface="smart")
+    ctx.hooks["post_approval_response"](command="ls", description="d", session_key="k", surface="smart",
+                                        choice="smart_approve", decided_by="aux_llm")
+    assert adapter.posted == [{"t": "status", "state": "working"}]
+
+
 def test_a_stopped_turn_rests(adapter):
     ctx, _ = install(surface="desktop")
     ctx.hooks["pre_tool_call"](tool_name="terminal", args={})
