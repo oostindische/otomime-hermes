@@ -1,0 +1,24 @@
+name: otomime
+label: Otomime
+kind: platform
+version: 0.1.0
+description: "Otomime: Hermes speaks, shows and asks through a small robot on your desk."
+author: Otomime
+manifest_version: 2
+requires_hermes: ">=1.0.4"
+provides_tools:
+  - oto_express
+  - oto_gesture
+  - oto_ask
+  - oto_show_card
+  - oto_list_followed
+  - oto_follow_active_tab
+  - oto_read_page
+  - oto_presence
+provides_hooks:
+  - pre_tool_call
+  - post_tool_call
+  - subagent_start
+  - pre_approval_request
+  - post_approval_response
+  - on_session_end
