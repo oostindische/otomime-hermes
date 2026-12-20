@@ -1,6 +1,7 @@
-"""Hermes lifecycle hooks for Otomime sessions: Oto's status, the approval gate for ruled tools, verified results, and
-the session ids "Open on Mac" needs. Hooks run on Hermes's threads; each is filtered to Otomime sessions and never
-raises (a raising pre_tool_call would block the tool)."""
+"""Hermes lifecycle hooks: Oto's status, the approval gate for ruled tools, verified results, and the session ids
+"Open on Mac" needs. Hermes is Oto's soul, so the status follows Hermes in every session (Desktop, cron, any
+platform); only the state crosses over, never text. The gate, the results and the session ids stay with Otomime
+sessions. Hooks run on Hermes's threads and never raise (a raising pre_tool_call would block the tool)."""
 from __future__ import annotations
 
 import logging
@@ -43,8 +44,13 @@ def register_hooks(ctx, results: Results) -> None:
 
     def guarded(hook: str, body):
         def callback(**kw):
+            # The status first and on its own: a failing status never skips the gate below.
             try:
-                if not ours(kw):
+                set_status(hook, kw)
+            except Exception as e:
+                log.warning("hook: %s status failed (%s)", hook, type(e).__name__)
+            try:
+                if body is None or not ours(kw):
                     return None
                 return body(kw)
             except Exception as e:
@@ -56,10 +62,6 @@ def register_hooks(ctx, results: Results) -> None:
     def pre_tool_call(kw):
         # Fails closed: nothing beside the gate can skip it, and a gate that fails still asks for a ruled tool.
         name = str(kw.get("tool_name", ""))
-        try:
-            set_status("pre_tool_call", kw)
-        except Exception as e:
-            log.warning("hook: pre_tool_call status failed (%s)", type(e).__name__)
         try:
             return results.gate(name, kw.get("args") or {})
         except Exception as e:
@@ -73,7 +75,6 @@ def register_hooks(ctx, results: Results) -> None:
                                   kw.get("result") if isinstance(kw.get("result"), str) else "")
 
     def pre_approval_request(kw):
-        set_status("pre_approval_request", kw)
         adapter = _adapter()
         if adapter is not None and kw.get("session_key") and kw.get("session_id"):
             adapter.note_session(str(kw["session_key"]), str(kw["session_id"]))
@@ -81,10 +82,10 @@ def register_hooks(ctx, results: Results) -> None:
     bodies = {
         "pre_tool_call": pre_tool_call,
         "post_tool_call": post_tool_call,
-        "subagent_start": lambda kw: set_status("subagent_start", kw),
+        "subagent_start": None,
         "pre_approval_request": pre_approval_request,
-        "post_approval_response": lambda kw: set_status("post_approval_response", kw),
-        "on_session_end": lambda kw: set_status("on_session_end", kw),
+        "post_approval_response": None,
+        "on_session_end": None,
     }
     for hook in HOOKS:
         ctx.register_hook(hook, guarded(hook, bodies[hook]))

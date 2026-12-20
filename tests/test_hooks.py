@@ -55,11 +55,30 @@ def test_registers_the_six_hooks():
         "on_session_end"}
 
 
-def test_hooks_ignore_other_platforms(adapter):
+def test_oto_shows_what_hermes_does_in_every_session(adapter):
+    # Hermes is Oto's soul: work in a Desktop chat, a cron job or any platform shows on the face.
+    ctx, _ = install(surface="desktop")
+    assert ctx.hooks["pre_tool_call"](tool_name="terminal", args={"command": "ls"}) is None
+    ctx.hooks["pre_approval_request"](session_key="agent:main:desktop:x", session_id="s-1", command="rm",
+                                      description="d", surface="gateway")
+    ctx.hooks["post_approval_response"](choice="once")
+    ctx.hooks["on_session_end"](platform="desktop", completed=True, failed=False, interrupted=False)
+    assert adapter.posted == [{"t": "status", "state": s} for s in ("working", "needs_you", "working", "done")]
+
+
+def test_other_sessions_are_never_gated_noted_or_reported(adapter):
+    # Only the state crosses over: the gate, "Open on Mac" session ids and verified results stay Otomime's.
     ctx, _ = install(surface="telegram")
     assert ctx.hooks["pre_tool_call"](tool_name="send_mail", args={}) is None
-    ctx.hooks["subagent_start"]()
-    ctx.hooks["on_session_end"](platform="telegram", completed=True, failed=False, interrupted=False)
+    ctx.hooks["pre_approval_request"](session_key=SK, session_id="s-1", command="rm", description="d")
+    ctx.hooks["post_tool_call"](tool_name="send_mail", args={}, result='{"id": "m1"}', status="ok")
+    assert adapter.sessions == {}
+    assert all(frame["t"] == "status" for frame in adapter.posted)
+
+
+def test_oto_tools_never_show_as_work_in_any_session(adapter):
+    ctx, _ = install(surface="desktop")
+    ctx.hooks["pre_tool_call"](tool_name="oto_show_card", args={})
     assert adapter.posted == []
 
 
