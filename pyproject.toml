@@ -1,0 +1,6 @@
+[project]
+name = "otomime-hermes"
+version = "0.1.0"
+description = "Otomime: Hermes speaks, shows and asks through a small robot on your desk."
+requires-python = ">=3.11"
+dependencies = []
