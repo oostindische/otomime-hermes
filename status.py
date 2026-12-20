@@ -5,6 +5,9 @@ from typing import Callable
 
 
 def hook_state(hook: str, **kw) -> str | None:
+    if hook == "pre_llm_call":
+        # Once at the start of every turn: a turn may answer with no tool at all.
+        return "thinking"
     if hook == "pre_tool_call":
         return None if str(kw.get("tool_name", "")).startswith("oto_") else "working"
     if hook == "subagent_start":
@@ -13,6 +16,14 @@ def hook_state(hook: str, **kw) -> str | None:
         return "needs_you"
     if hook == "post_approval_response":
         return "working" if kw.get("choice") == "once" else None
+    if hook == "on_human_input_request":
+        # Any wait for a person: an approval, a clarify question, a sudo password, an MCP question.
+        return "needs_you"
+    if hook == "on_human_input_resolved":
+        # Answered, denied or timed out, the turn goes on (and on_session_end follows).
+        return "working"
+    if hook == "agent_loop_stopped":
+        return "idle"
     if hook == "on_session_end":
         if kw.get("failed"):
             return "failed"

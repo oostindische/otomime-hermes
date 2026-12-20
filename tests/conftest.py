@@ -28,5 +28,5 @@ def pytest_ignore_collect(collection_path, config):
 @pytest.fixture(autouse=True)
 def _hermes_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes-home"))
-    for name in ("OTOMIME_SOUL_SOCKET", "OTOMIME_HOME_CHANNEL"):
+    for name in ("OTOMIME_SOUL_SOCKET", "OTOMIME_HOME_CHANNEL", "OTOMIME_STATUS_SOCKET"):
         monkeypatch.delenv(name, raising=False)

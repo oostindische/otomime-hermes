@@ -7,6 +7,11 @@ The plugin makes Otomime a Hermes messaging platform. What you say to Otomime re
 spoken; its approvals become cards on the phone; its work shows on Otomime's face; and it can use the Oto tools
 (expressions, gestures, questions, followed browser tabs).
 
+Otomime's face follows everything Hermes does, not only what you ask through Otomime: Hermes Desktop chats, cron
+jobs, kanban tasks and terminal `hermes` sessions. Only the state crosses (thinking, working, needs you, done),
+never the text. Terminal sessions run in their own process, so they pass the state to the gateway over a small
+owner-only socket in the Hermes home.
+
 ## Install
 
 Otomime for Mac sets this up for you ("Add to Hermes" in its setup window). By hand:

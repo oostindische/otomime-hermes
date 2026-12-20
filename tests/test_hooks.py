@@ -48,22 +48,62 @@ def install(surface="otomime"):
     return ctx, results
 
 
-def test_registers_the_six_hooks():
+def test_registers_the_hooks():
     ctx, _ = install()
     assert set(ctx.hooks) == set(hooks.HOOKS) == {
-        "pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request", "post_approval_response",
+        "pre_llm_call", "pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request",
+        "post_approval_response", "on_human_input_request", "on_human_input_resolved", "agent_loop_stopped",
         "on_session_end"}
+
+
+def test_a_question_from_hermes_needs_you_until_answered(adapter):
+    # Clarify questions, sudo passwords and MCP questions wait for a person just as approvals do.
+    ctx, _ = install(surface="cli")
+    ctx.hooks["pre_llm_call"](platform="cli", user_message="tidy up", session_id="s-1")
+    ctx.hooks["on_human_input_request"](kind="clarify", request_id="r1", prompt="Which folder?", platform="cli")
+    ctx.hooks["on_human_input_resolved"](kind="clarify", request_id="r1", prompt="Which folder?", outcome="answered")
+    assert adapter.posted == [{"t": "status", "state": s} for s in ("thinking", "needs_you", "working")]
+
+
+def test_a_stopped_turn_rests(adapter):
+    ctx, _ = install(surface="desktop")
+    ctx.hooks["pre_tool_call"](tool_name="terminal", args={})
+    ctx.hooks["agent_loop_stopped"](session_key="k", platform="local", reason="stop", invalidation_reason="")
+    assert adapter.posted == [{"t": "status", "state": "working"}, {"t": "status", "state": "idle"}]
+
+
+def test_without_the_link_here_the_state_goes_to_the_gateway(monkeypatch):
+    # A terminal `hermes` session runs in its own process: the gateway holds the link, so the state is relayed.
+    sent = []
+    monkeypatch.setattr(hooks, "_adapter", lambda: None)
+    monkeypatch.setattr(hooks, "_relay_state", sent.append)
+    ctx, _ = install(surface="cli")
+    ctx.hooks["pre_llm_call"](platform="cli", user_message="hi", session_id="s-1")
+    ctx.hooks["pre_tool_call"](tool_name="terminal", args={})
+    ctx.hooks["pre_tool_call"](tool_name="read_file", args={})
+    ctx.hooks["on_session_end"](platform="cli", completed=True, failed=False, interrupted=False)
+    assert sent == ["thinking", "working", "done"]
 
 
 def test_oto_shows_what_hermes_does_in_every_session(adapter):
     # Hermes is Oto's soul: work in a Desktop chat, a cron job or any platform shows on the face.
     ctx, _ = install(surface="desktop")
+    assert ctx.hooks["pre_llm_call"](platform="local", user_message="list my files", session_id="s-1") is None
     assert ctx.hooks["pre_tool_call"](tool_name="terminal", args={"command": "ls"}) is None
     ctx.hooks["pre_approval_request"](session_key="agent:main:desktop:x", session_id="s-1", command="rm",
                                       description="d", surface="gateway")
     ctx.hooks["post_approval_response"](choice="once")
     ctx.hooks["on_session_end"](platform="desktop", completed=True, failed=False, interrupted=False)
-    assert adapter.posted == [{"t": "status", "state": s} for s in ("working", "needs_you", "working", "done")]
+    assert adapter.posted == [{"t": "status", "state": s}
+                              for s in ("thinking", "working", "needs_you", "working", "done")]
+
+
+def test_a_turn_that_only_thinks_still_shows(adapter):
+    # A turn can answer without any tool: Oto thinks from its start, not from the first tool.
+    ctx, _ = install(surface="desktop")
+    ctx.hooks["pre_llm_call"](platform="local", user_message="summarise", session_id="s-1")
+    ctx.hooks["on_session_end"](platform="local", completed=True, failed=False, interrupted=False)
+    assert adapter.posted == [{"t": "status", "state": "thinking"}, {"t": "status", "state": "done"}]
 
 
 def test_other_sessions_are_never_gated_noted_or_reported(adapter):

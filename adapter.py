@@ -18,6 +18,7 @@ from tools.approval import resolve_gateway_approval_card
 from .cards import ApprovalRequest, Approvals, approval_title, review_reason
 from .chats import Chats
 from .link import REDIAL_DELAYS, SoulLink
+from .relay import StatusRelay, status_socket_path
 from .protocol import fit_say, language_of, speakable
 from .status import StatusTracker
 
@@ -27,6 +28,12 @@ NOT_LINKED = "otomime_not_linked"
 
 log = logging.getLogger("otomime")
 _current: "OtomimeAdapter | None" = None
+_relay: StatusRelay | None = None  # one per gateway process; it follows whichever adapter is current
+
+
+def _relayed(state: str) -> None:
+    if _current is not None:
+        _current.status.set(state)
 
 
 def socket_path() -> str:
@@ -69,19 +76,25 @@ class OtomimeAdapter(BasePlatformAdapter):
     # ---- Hermes platform API
 
     async def connect(self, *, is_reconnect: bool = False) -> bool:
-        global _current
+        global _current, _relay
         _current = self
         self.link.start()
+        if _relay is None:  # terminal sessions' states, see relay.py
+            relay = StatusRelay(status_socket_path(), _relayed)
+            _relay = relay if await relay.start() else None
         self._mark_connected()
         self._wire_plugin_handlers(None)
         return True
 
     async def disconnect(self) -> None:
-        global _current
+        global _current, _relay
         await self.link.stop()
         self._mark_disconnected()
         if _current is self:
             _current = None
+            relay, _relay = _relay, None
+            if relay is not None:
+                await relay.stop()
 
     async def send(self, chat_id: str, content: str, reply_to: str | None = None,
                    metadata: dict | None = None) -> SendResult:

@@ -1,16 +1,19 @@
 """Hermes lifecycle hooks: Oto's status, the approval gate for ruled tools, verified results, and the session ids
 "Open on Mac" needs. Hermes is Oto's soul, so the status follows Hermes in every session (Desktop, cron, any
 platform); only the state crosses over, never text. The gate, the results and the session ids stay with Otomime
-sessions. Hooks run on Hermes's threads and never raise (a raising pre_tool_call would block the tool)."""
+sessions. A process without the link (a terminal `hermes` session) relays the state to the gateway, which holds it.
+Hooks run on Hermes's threads and never raise (a raising pre_tool_call would block the tool)."""
 from __future__ import annotations
 
 import logging
 
+from .relay import send_state
 from .results import Results
-from .status import hook_state
+from .status import StatusTracker, hook_state
 
 PLATFORM = "otomime"
-HOOKS = ("pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request", "post_approval_response",
+HOOKS = ("pre_llm_call", "pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request",
+         "post_approval_response", "on_human_input_request", "on_human_input_resolved", "agent_loop_stopped",
          "on_session_end")
 
 log = logging.getLogger("otomime")
@@ -19,6 +22,10 @@ log = logging.getLogger("otomime")
 def _adapter():
     from .adapter import current
     return current()
+
+
+def _relay_state(state: str) -> None:
+    send_state(state)
 
 
 def _session_key() -> str | None:
@@ -36,11 +43,17 @@ def register_hooks(ctx, results: Results) -> None:
             return str(getattr(platform, "value", platform)) == PLATFORM
         return ctx.session_surface() == PLATFORM
 
+    relayed = StatusTracker(lambda frame: _relay_state(frame["state"]))  # one send per change, not per tool
+
     def set_status(hook: str, kw: dict) -> None:
         state = hook_state(hook, **kw)
+        if state is None:
+            return
         adapter = _adapter()
-        if state is not None and adapter is not None:
+        if adapter is not None:
             adapter.status.set(state)
+        else:
+            relayed.set(state)
 
     def guarded(hook: str, body):
         def callback(**kw):
@@ -80,11 +93,15 @@ def register_hooks(ctx, results: Results) -> None:
             adapter.note_session(str(kw["session_key"]), str(kw["session_id"]))
 
     bodies = {
+        "pre_llm_call": None,  # status only; returning anything here would add context to the turn
         "pre_tool_call": pre_tool_call,
         "post_tool_call": post_tool_call,
         "subagent_start": None,
         "pre_approval_request": pre_approval_request,
         "post_approval_response": None,
+        "on_human_input_request": None,
+        "on_human_input_resolved": None,
+        "agent_loop_stopped": None,
         "on_session_end": None,
     }
     for hook in HOOKS:
