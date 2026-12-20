@@ -4,6 +4,7 @@ from otomime_plugin.status import StatusTracker, hook_state
 
 
 @pytest.mark.parametrize("hook,kw,state", [
+    ("pre_llm_call", {"platform": "local", "user_message": "hi"}, "thinking"),
     ("pre_tool_call", {"tool_name": "terminal"}, "working"),
     ("pre_tool_call", {"tool_name": "oto_express"}, None),
     ("subagent_start", {}, "working"),
@@ -14,6 +15,12 @@ from otomime_plugin.status import StatusTracker, hook_state
     ("on_session_end", {"completed": False, "failed": True, "interrupted": False}, "failed"),
     ("on_session_end", {"completed": False, "failed": False, "interrupted": True}, "idle"),
     ("post_tool_call", {"tool_name": "terminal"}, None),
+    ("on_human_input_request", {"kind": "clarify", "prompt": "Which folder?"}, "needs_you"),
+    ("on_human_input_request", {"kind": "sudo"}, "needs_you"),
+    ("on_human_input_resolved", {"kind": "clarify", "outcome": "answered"}, "working"),
+    ("on_human_input_resolved", {"kind": "approval", "outcome": "deny"}, "working"),
+    ("on_human_input_resolved", {"kind": "approval", "outcome": "timeout"}, "working"),
+    ("agent_loop_stopped", {"reason": "stop"}, "idle"),
 ])
 def test_hook_states(hook, kw, state):
     assert hook_state(hook, **kw) == state

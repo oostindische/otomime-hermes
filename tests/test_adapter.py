@@ -1,3 +1,4 @@
+import os
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
@@ -348,3 +349,38 @@ async def test_a_too_long_description_without_a_session_is_skip_only(mac, otomim
     card = await mac.wait_for("card")
     assert card["title"].endswith("Answer it on your Mac.")
     assert [o["id"] for o in card["options"]] == ["deny"]
+
+
+@pytest.mark.asyncio
+async def test_work_in_a_terminal_session_reaches_the_mac_through_the_gateway(mac, otomime, monkeypatch):
+    from otomime_plugin.relay import send_state
+    relay_path = short_socket_path()
+    monkeypatch.setenv("OTOMIME_STATUS_SOCKET", relay_path)
+    await linked(otomime)
+    await until(lambda: os.path.exists(relay_path))
+    assert await asyncio.to_thread(send_state, "working", relay_path) is True
+    assert (await mac.wait_for("status"))["state"] == "working"
+    await otomime.disconnect()
+    assert not os.path.exists(relay_path)
+
+
+
+@pytest.mark.asyncio
+async def test_a_fresh_adapter_after_a_reconnect_gets_the_relayed_states(adapter_module, mac, otomime, monkeypatch):
+    # Hermes reconnects with a new adapter while the old one may still be around: the relay follows the current one.
+    from gateway.config import PlatformConfig
+    from otomime_plugin.relay import send_state
+    relay_path = short_socket_path()
+    monkeypatch.setenv("OTOMIME_STATUS_SOCKET", relay_path)
+    await linked(otomime)
+    fresh = adapter_module.OtomimeAdapter(PlatformConfig(enabled=True))
+    fresh.handle_message = AsyncMock()
+    try:
+        assert await fresh.connect(is_reconnect=True) is True
+        await until(lambda: fresh.link.linked)
+        await otomime.disconnect()  # the old one goes: the relay stays for the fresh one
+        assert await asyncio.to_thread(send_state, "done", relay_path) is True
+        await until(lambda: any(f.get("state") == "done" for f in mac.of("status")))
+    finally:
+        await fresh.disconnect()
+    assert not os.path.exists(relay_path)

@@ -9,7 +9,9 @@ The `otomime` Hermes plugin: Hermes (the soul) drives Otomime (the body) through
   scratchpad or the test's temp dir.
 - Use only the Python standard library at runtime: `pyproject.toml` declares `dependencies = []`, so installing the
   plugin asks the user nothing.
-- Disk writes stay rare and bounded. The plugin writes no files of its own. Hermes writes its log lines to disk, so
+- Disk writes stay rare and bounded. The plugin writes no files of its own, except the status relay's socket
+  (`$HERMES_HOME/otomime-status.sock`, owner-only, made once per gateway start and removed on stop; it holds no
+  data). Hermes writes its log lines to disk, so
   log on events (linked, lost, card shown, refused), never per frame, heartbeat, presence or failed redial, and never
   in a loop that can spin. (Google's Antigravity rewrote a growing log about once a second and wore out users' SSDs;
   December 2026.)

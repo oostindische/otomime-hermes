@@ -8,7 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = {"oto_express", "oto_gesture", "oto_ask", "oto_show_card", "oto_list_followed", "oto_follow_active_tab",
          "oto_read_page", "oto_presence"}
-HOOKS = {"pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request", "post_approval_response",
+HOOKS = {"pre_llm_call", "pre_tool_call", "post_tool_call", "subagent_start", "pre_approval_request",
+         "post_approval_response", "on_human_input_request", "on_human_input_resolved", "agent_loop_stopped",
          "on_session_end"}
 
 
