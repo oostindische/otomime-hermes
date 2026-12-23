@@ -98,3 +98,9 @@ def test_otomime_has_a_home_channel_so_hermes_never_asks_for_one():
 
 def test_notices_are_delivered_privately():
     assert registered().platforms[0]["env_enablement_fn"]()["notice_delivery"] == "private"
+
+
+def test_tool_progress_is_never_spoken():
+    # Hermes's "💻 Running date" bubbles would otherwise reach Otomime's send() and be spoken as the answer.
+    platform = registered().platforms[0]
+    assert platform["display_overrides"] == {"tool_progress": "off"}
