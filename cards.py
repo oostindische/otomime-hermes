@@ -147,6 +147,10 @@ class Approvals:
         return {"t": "card", "id": card_id, "kind": "approval", "title": title, "options": options,
                 "ttlMs": ttl_ms}
 
+    def any_open(self) -> bool:
+        """Whether a card still waits for the person's answer."""
+        return bool(self._open)
+
     def message_id(self, card_id: str) -> str:
         return card_id
 

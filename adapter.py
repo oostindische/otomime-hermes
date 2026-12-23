@@ -104,7 +104,9 @@ class OtomimeAdapter(BasePlatformAdapter):
                 # Hermes's full-command preview for a long approval: Otomime cannot show it, and reporting
                 # success would lift the request's Deny-only mark (nobody approves what they could not read).
                 return SendResult(success=False, error="not_speakable")
-            self.status.set("working")
+            # An open approval card keeps needs_you: the turn's text before the tool call can land after the card.
+            if not self.approvals.any_open():
+                self.status.set("working")
             return SendResult(success=True)
         if chat_id == HOME_CHAT and "job_id" not in metadata:
             # Hermes posts chat-app housekeeping (low-disk /autoprune prompts) to the home channel: not speech.

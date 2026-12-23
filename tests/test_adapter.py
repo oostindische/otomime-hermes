@@ -142,6 +142,22 @@ async def test_an_approval_becomes_a_card_and_once_resolves_it(mac, otomime, ada
 
 
 @pytest.mark.asyncio
+async def test_an_interim_message_keeps_needs_you_while_a_card_is_open(mac, otomime):
+    # The turn's own text before the tool call ("Deleting it now") can land after the card: the face must still
+    # show that Hermes needs the person until the card is answered.
+    await linked(otomime)
+    await otomime._send_exec_approval_prompt(prompt())
+    card = await mac.wait_for("card")
+    await otomime.send("oto-1", "Deleting it now", metadata={"_interim_send": True})
+    await asyncio.sleep(0.05)
+    assert [f["state"] for f in mac.of("status")] == ["needs_you"]
+    await mac.push({"t": "card.answer", "id": card["id"], "status": "accepted", "optionId": "once"})
+    await asyncio.sleep(0.05)
+    await otomime.send("oto-1", "Done deleting", metadata={"_interim_send": True})
+    await until(lambda: mac.of("status")[-1]["state"] == "working")
+
+
+@pytest.mark.asyncio
 async def test_deny_retires_the_chat(mac, otomime, adapter_module):
     await linked(otomime)
     await mac.push({"t": "utterance", "id": "u1", "text": "delete it", "source": "voice"})
