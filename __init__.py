@@ -46,6 +46,8 @@ def register(ctx) -> None:
         max_message_length=0,
         emoji="🫧",
         platform_hint=PLATFORM_HINT,
+        # Tool-progress bubbles ("💻 Running date") are chat-app chatter: Otomime would speak them as the answer.
+        display_overrides={"tool_progress": "off"},
     )
     for name, schema in TOOL_SCHEMAS.items():
         ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=make_handler(name, link),
